@@ -13,10 +13,10 @@ export const MAX_JD_CHARACTERS = 15000;
 export const MAX_RESUME_TEXT_CHARACTERS = 30000;
 
 export const ANALYSIS_TIMEOUT_MS = 130000;
-export const HEALTH_CHECK_TIMEOUT_MS = 10000;
-export const AUTH_TIMEOUT_MS = 15000;
-export const EXTRACT_TIMEOUT_MS = 30000;
+export const HEALTH_CHECK_TIMEOUT_MS = 45000;
+export const AUTH_TIMEOUT_MS = 45000;
+export const EXTRACT_TIMEOUT_MS = 45000;
 
 export const APP_VERSION = '1.0.0';
 export const DEFAULT_DEV_BACKEND_URL = 'http://192.168.220.4:8000';
-export const DEFAULT_PROD_BACKEND_URL = 'https://api.resumeiq.example.com';
+export const DEFAULT_PROD_BACKEND_URL = 'https://resumeiq-ai-iaji.onrender.com';

@@ -1,5 +1,12 @@
-﻿import os
+import copy
+import hashlib
 import json
+import os
+import sqlite3
+import threading
+import time
+from collections import OrderedDict
+from pathlib import Path
 
 from groq import Groq
 from dotenv import load_dotenv
@@ -8,9 +15,120 @@ from groq_service import redact_contact_details
 load_dotenv()
 
 MODEL = "openai/gpt-oss-20b"
+CACHE_VERSION = "v2_seed42"
+MAX_MEMORY_CACHE_ENTRIES = 128
+MAX_DISK_CACHE_ENTRIES = 500
+CACHE_DB_PATH = Path(
+    os.getenv(
+        "RESUMEIQ_CACHE_DB_PATH",
+        str(Path(__file__).resolve().parent / "analysis_cache.db"),
+    )
+)
+
+_cache_lock = threading.Lock()
+_memory_cache: "OrderedDict[str, dict]" = OrderedDict()
+
+
+def _init_cache_db() -> None:
+    with sqlite3.connect(CACHE_DB_PATH) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS analysis_cache (
+                cache_key TEXT PRIMARY KEY,
+                response_json TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
+def _build_cache_key(redacted_resume: str, redacted_jd: str) -> str:
+    resume_hash = hashlib.sha256(
+        normalize_evidence(redacted_resume).encode("utf-8")
+    ).hexdigest()
+    jd_hash = hashlib.sha256(
+        normalize_evidence(redacted_jd).encode("utf-8")
+    ).hexdigest()
+    combined = f"{CACHE_VERSION}:{MODEL}:{resume_hash}:{jd_hash}"
+    return hashlib.sha256(combined.encode("utf-8")).hexdigest()
+
+
+def _get_cached_result(cache_key: str):
+    with _cache_lock:
+        if cache_key in _memory_cache:
+            _memory_cache.move_to_end(cache_key)
+            return copy.deepcopy(_memory_cache[cache_key])
+
+    try:
+        _init_cache_db()
+        with sqlite3.connect(CACHE_DB_PATH) as conn:
+            row = conn.execute(
+                "SELECT response_json FROM analysis_cache WHERE cache_key = ?",
+                (cache_key,),
+            ).fetchone()
+        if row:
+            parsed = json.loads(row[0])
+            with _cache_lock:
+                _memory_cache[cache_key] = copy.deepcopy(parsed)
+                _memory_cache.move_to_end(cache_key)
+                if len(_memory_cache) > MAX_MEMORY_CACHE_ENTRIES:
+                    _memory_cache.popitem(last=False)
+            return parsed
+    except Exception:
+        return None
+
+    return None
+
+
+def _store_cached_result(cache_key: str, result: dict) -> None:
+    if not isinstance(result, dict):
+        return
+    reqs = result.get("requirements")
+    if not isinstance(reqs, list) or not reqs:
+        return
+
+    snapshot = copy.deepcopy(result)
+    with _cache_lock:
+        _memory_cache[cache_key] = snapshot
+        _memory_cache.move_to_end(cache_key)
+        if len(_memory_cache) > MAX_MEMORY_CACHE_ENTRIES:
+            _memory_cache.popitem(last=False)
+
+    try:
+        _init_cache_db()
+        serialized = json.dumps(snapshot, ensure_ascii=False)
+        now = int(time.time())
+        with sqlite3.connect(CACHE_DB_PATH) as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO analysis_cache (cache_key, response_json, created_at) VALUES (?, ?, ?)",
+                (cache_key, serialized, now),
+            )
+            conn.execute(
+                """
+                DELETE FROM analysis_cache
+                WHERE cache_key NOT IN (
+                    SELECT cache_key FROM analysis_cache
+                    ORDER BY created_at DESC
+                    LIMIT ?
+                )
+                """,
+                (MAX_DISK_CACHE_ENTRIES,),
+            )
+            conn.commit()
+    except Exception:
+        pass
 
 
 def extract_requirements(resume_text, job_description):
+
+    redacted_resume = redact_contact_details(resume_text)
+    redacted_jd = redact_contact_details(job_description)
+    cache_key = _build_cache_key(redacted_resume, redacted_jd)
+
+    cached = _get_cached_result(cache_key)
+    if cached is not None:
+        return cached
 
     client = Groq(
         api_key=os.getenv("GROQ_API_KEY"),
@@ -94,8 +212,8 @@ Return JSON in this exact structure:
 """
 
     user_prompt = json.dumps({
-        "resume": redact_contact_details(resume_text),
-        "job_description": redact_contact_details(job_description)
+        "resume": redacted_resume,
+        "job_description": redacted_jd
     })
 
     response = client.chat.completions.create(
@@ -111,6 +229,7 @@ Return JSON in this exact structure:
             }
         ],
         temperature=0,
+        seed=42,
         max_completion_tokens=8192,
         response_format={"type": "json_object"}
     )
@@ -118,6 +237,8 @@ Return JSON in this exact structure:
     result = json.loads(
         response.choices[0].message.content
     )
+
+    _store_cached_result(cache_key, result)
 
     return result
 

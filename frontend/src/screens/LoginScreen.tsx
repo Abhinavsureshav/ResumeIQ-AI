@@ -37,7 +37,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LogoMark } from '@/components/illustrations';
-import { DEFAULT_DEV_BACKEND_URL } from '@/constants/validation';
+import { DEFAULT_PROD_BACKEND_URL } from '@/constants/validation';
 import { useAppState } from '@/hooks/useAppState';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useMotionConfig } from '@/hooks/useMotionConfig';
@@ -554,7 +554,7 @@ export default function LoginScreen() {
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"
-                    placeholder={DEFAULT_DEV_BACKEND_URL}
+                    placeholder={DEFAULT_PROD_BACKEND_URL}
                     placeholderTextColor={textMuted}
                     style={[
                       styles.serverInput,
