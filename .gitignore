@@ -1,0 +1,50 @@
+# Environment secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.db
+*.sqlite3
+
+# Development backups
+*.bak
+*_v1.py
+*_v2.py
+*_before_*.py
+
+# Node, Expo, and Mobile builds
+node_modules/
+frontend/node_modules/
+.expo/
+frontend/.expo/
+frontend/dist/
+frontend/web-build/
+frontend/android/
+frontend/ios/
+*.jks
+*.apk
+*.aab
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.orig.*
+*.tsbuildinfo
+
+# Uploaded documents
+uploads/
+*.pdf
+*.docx
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*

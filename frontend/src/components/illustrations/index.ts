@@ -1,0 +1,9 @@
+export { CareerGrowthIllustration } from './CareerGrowthIllustration';
+export { DocumentScanIllustration } from './DocumentScanIllustration';
+export { EmptyHistoryIllustration } from './EmptyHistoryIllustration';
+export { FloatingResumeIllustration } from './FloatingResumeIllustration';
+export { JobMatchIllustration } from './JobMatchIllustration';
+export { LogoMark } from './LogoMark';
+export { NetworkErrorIllustration } from './NetworkErrorIllustration';
+export { SuccessCompletionIllustration } from './SuccessCompletionIllustration';
+export { UploadDocumentIllustration } from './UploadDocumentIllustration';
